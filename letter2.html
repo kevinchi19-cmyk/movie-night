@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Roulette | Re-add Edition</title>
+    <style>
+        :root {
+            --bg: #14181c;
+            --card: #2c3440;
+            --green: #00e054;
+            --blue: #40bcf4;
+            --text: #9ab;
+            --bright: #fff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .container { width: 100%; max-width: 500px; }
+
+        .reveal-header {
+            text-align: center;
+            min-height: 350px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #posterDisplay {
+            width: 180px;
+            height: 270px;
+            background: var(--card);
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 2px solid #456;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: #456;
+            background-size: cover;
+            background-position: center;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .flip { transform: rotateY(360deg); }
+
+        /* Grid */
+        .movie-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .grid-item {
+            aspect-ratio: 1 / 1;
+            background: var(--card);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #456;
+            border: 2px solid transparent;
+        }
+
+        .grid-item.active { background: var(--blue); color: var(--bright); transform: scale(1.1); }
+        .grid-item.winner { background: var(--green); color: #050; box-shadow: 0 0 20px var(--green); }
+
+        /* History Section */
+        .history-section {
+            margin-top: 40px;
+            border-top: 1px solid #456;
+            padding-top: 20px;
+            width: 100%;
+        }
+
+        .history-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .history-item {
+            position: relative;
+            aspect-ratio: 2 / 3;
+            background-size: cover;
+            border-radius: 4px;
+            filter: grayscale(100%) brightness(0.5);
+            transition: 0.3s;
+            overflow: hidden;
+        }
+
+        .history-item:hover { filter: grayscale(0%) brightness(1); }
+
+        /* Re-add Button Overlay */
+        .readd-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.6);
+            opacity: 0;
+            transition: 0.2s;
+        }
+
+        .history-item:hover .readd-overlay { opacity: 1; }
+
+        .readd-btn {
+            background: var(--green);
+            border: none;
+            color: #050;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        .spin-btn { width: 100%; background: var(--green); color: #050; border: none; padding: 18px; font-weight: bold; border-radius: 4px; cursor: pointer; text-transform: uppercase; }
+
+        /* Inputs */
+        .input-box { background: #1e2328; padding: 20px; border-radius: 8px; position: relative; display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+        input { background: #445566; border: none; padding: 12px; color: white; border-radius: 4px; }
+        
+        #suggestions { position: absolute; top: 60px; left: 20px; right: 20px; background: #2c3440; z-index: 100; border-radius: 4px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        .suggestion-item { padding: 8px; cursor: pointer; border-bottom: 1px solid #445566; display: flex; align-items: center; gap: 10px; }
+        .suggestion-item img { width: 40px; border-radius: 2px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="reveal-header">
+        <p id="statusMsg">Mystery Selection</p>
+        <div id="posterDisplay">?</div>
+        <h1 id="movieTitle" style="color: var(--bright); font-size: 1.8rem; margin: 5px 0;">???</h1>
+        <div id="movieMeta" style="color: var(--blue); font-weight: bold;"></div>
+    </div>
+
+    <div id="grid" class="movie-grid"></div>
+
+    <button class="spin-btn" id="spinBtn" onclick="playRoulette()">Shuffle & Spin</button>
+
+    <div class="input-box">
+        <input type="text" id="mSearch" placeholder="Search Movie Title..." oninput="searchMovie(this.value)" autocomplete="off">
+        <div id="suggestions"></div> 
+        <input type="text" id="mUser" placeholder="Who suggested this?">
+        <button id="addBtn" style="background: var(--blue); color:white; padding: 12px; border:none; border-radius:4px; cursor:pointer; font-weight:bold;" onclick="addItem()" disabled>Add to Pool</button>
+        <button style="background:none; border:none; color:#ff4444; font-size:11px; cursor:pointer; margin-top:10px; opacity: 0.6;" onclick="clearAllData()">WIPE ALL DATA</button>
+    </div>
+
+    <div class="history-section">
+        <h3 style="color: var(--bright); text-transform: uppercase; font-size: 0.9rem;">Watched History</h3>
+        <div id="historyGrid" class="history-grid"></div>
+    </div>
+</div>
+
+<script>
+    const TMDB_API_KEY = 'afe6f7c552a9f50fa64c69cecc49f107'; 
+    let pool = JSON.parse(localStorage.getItem('posterPool')) || [];
+    let history = JSON.parse(localStorage.getItem('watchedHistory')) || [];
+    let selectedMovie = null;
+
+    function updateUI() {
+        // Update Active Grid
+        const grid = document.getElementById('grid');
+        grid.innerHTML = '';
+        pool.forEach((_, i) => {
+            const div = document.createElement('div');
+            div.className = 'grid-item';
+            div.id = `item-${i}`;
+            div.innerText = i + 1;
+            grid.appendChild(div);
+        });
+
+        // Update History Grid
+        const hGrid = document.getElementById('historyGrid');
+        hGrid.innerHTML = '';
+        history.forEach((movie, index) => {
+            const div = document.createElement('div');
+            div.className = 'history-item';
+            div.style.backgroundImage = `url(${movie.poster})`;
+            div.innerHTML = `<div class="readd-overlay"><button class="readd-btn" onclick="reAdd(${index})">Re-add</button></div>`;
+            hGrid.appendChild(div);
+        });
+
+        localStorage.setItem('posterPool', JSON.stringify(pool));
+        localStorage.setItem('watchedHistory', JSON.stringify(history));
+    }
+
+    async function searchMovie(query) {
+        const suggBox = document.getElementById('suggestions');
+        if (query.length < 2) { suggBox.innerHTML = ''; return; }
+        const url = `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}`;
+        const response = await fetch(url);
+        const data = await response.json();
+        suggBox.innerHTML = '';
+        data.results.slice(0, 5).forEach(m => {
+            const item = document.createElement('div');
+            item.className = 'suggestion-item';
+            const pPath = m.poster_path ? `https://image.tmdb.org/t/p/w92${m.poster_path}` : '';
+            item.innerHTML = `<img src="${pPath}"> <div>${m.title} (${m.release_date?.split('-')[0]})</div>`;
+            item.onclick = () => {
+                selectedMovie = { title: m.title, year: m.release_date?.split('-')[0], poster: `https://image.tmdb.org/t/p/w500${m.poster_path}` };
+                document.getElementById('mSearch').value = m.title;
+                document.getElementById('addBtn').disabled = false;
+                suggBox.innerHTML = '';
+            };
+            suggBox.appendChild(item);
+        });
+    }
+
+    function addItem() {
+        pool.push({ ...selectedMovie, user: document.getElementById('mUser').value || "Anonymous" });
+        document.getElementById('mSearch').value = '';
+        document.getElementById('mUser').value = '';
+        document.getElementById('addBtn').disabled = true;
+        updateUI();
+    }
+
+    function reAdd(index) {
+        const movie = history.splice(index, 1)[0];
+        pool.push(movie);
+        updateUI();
+    }
+
+    function playRoulette() {
+        if (pool.length < 1) return;
+        document.getElementById('spinBtn').disabled = true;
+        const posterBox = document.getElementById('posterDisplay');
+        const titleEl = document.getElementById('movieTitle');
+        const metaEl = document.getElementById('movieMeta');
+        
+        posterBox.style.backgroundImage = 'none';
+        posterBox.innerText = '?';
+        posterBox.classList.remove('flip');
+
+        let cycles = 0;
+        const interval = setInterval(() => {
+            document.querySelectorAll('.grid-item').forEach(el => el.classList.remove('active'));
+            const randomIdx = Math.floor(Math.random() * pool.length);
+            document.getElementById(`item-${randomIdx}`).classList.add('active');
+            cycles++;
+            if (cycles > 25) {
+                clearInterval(interval);
+                const winIdx = Math.floor(Math.random() * pool.length);
+                const winner = pool[winIdx];
+
+                document.querySelectorAll('.grid-item').forEach(el => el.classList.remove('active'));
+                document.getElementById(`item-${winIdx}`).classList.add('winner');
+
+                posterBox.classList.add('flip');
+                setTimeout(() => {
+                    posterBox.innerText = '';
+                    posterBox.style.backgroundImage = `url(${winner.poster})`;
+                    titleEl.innerText = `${winner.title} (${winner.year})`;
+                    metaEl.innerText = `SUGGESTED BY ${winner.user.toUpperCase()}`;
+                    
+                    history.unshift(pool.splice(winIdx, 1)[0]);
+                    setTimeout(() => {
+                        updateUI();
+                        document.getElementById('spinBtn').disabled = false;
+                    }, 2500);
+                }, 300);
+            }
+        }, 80);
+    }
+
+    function clearAllData() { if(confirm("Delete everything?")) { localStorage.clear(); location.reload(); } }
+    updateUI();
+</script>
+</body>
+</html>
